@@ -213,10 +213,34 @@ describe('F21VDT_AKOR energy', () => {
 
         const rec = Buffer.alloc(28)
         rec[1] = 0x1a
+        rec[2] = 60
         rec[19] = 5
         rec[20] = 111
         thinq.emit('data', Buffer.concat([Buffer.from([0xaa, 0x22, 0x20, 0xeb]), rec, Buffer.from([0, 0xbb])]))
         assert.equal(p().estimated_energy, 1391)
+    })
+
+    test('publishes the estimate only at the record that moves into END', () => {
+        const ha = new MockHAConnection()
+        const sent: (string | number)[] = []
+        const publish = ha.publishProperty.bind(ha)
+        ha.publishProperty = (id, property, value) => {
+            if (property === 'estimated_energy') sent.push(value)
+            publish(id, property, value)
+        }
+        const { thinq, p } = washer(ha)
+        for (const wh of [607, 1198, 610, 1259, 160]) thinq.emit('data', energyRecord(wh, 2))
+        assert.equal(p().estimated_energy, undefined, 'mid-cycle estimates are not published')
+        thinq.emit('data', energyRecord(1140, 0))
+        assert.equal(p().estimated_energy, 1140)
+        thinq.emit('data', energyRecord(1141, 0))
+        thinq.emit('data', energyRecord(1141, 0, 0))
+        assert.equal(p().estimated_energy, 1140, 'END repeated and power-off keep the cycle figure')
+        for (const wh of [1531, 463]) thinq.emit('data', energyRecord(wh, 2))
+        assert.equal(p().estimated_energy, 1140, 'the next cycle shows the last figure until it ends')
+        thinq.emit('data', energyRecord(1241, 0))
+        assert.equal(p().estimated_energy, 1241)
+        assert.deepEqual(sent, [1140, 1241])
     })
 
     test('adds each finished cycle once, at the record whose state becomes END', () => {
