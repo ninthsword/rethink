@@ -212,8 +212,10 @@ export default class Device extends AABBDevice {
                         state_class: 'total',
                         suggested_display_precision: 0,
                     }),
-                    // The appliance revises this estimate as the cycle runs, so it stays out
-                    // of long-term statistics; energy_total is the one the dashboard uses.
+                    // The last finished cycle's figure, published once at END: mid-cycle the
+                    // appliance's estimate rises and falls (1531 then 463 on 2026-11-28).
+                    // It stays out of long-term statistics; energy_total is the one the
+                    // dashboard uses.
                     estimated_energy: sensor('estimated_energy', 'mdi:lightning-bolt-outline', {
                         name: 'Estimated energy',
                         device_class: 'energy',
@@ -250,7 +252,7 @@ export default class Device extends AABBDevice {
         this.publishProperty('tub_clean_count', rec[23])
 
         const estimatedWh = rec[19] * 256 + rec[20]
-        this.publishProperty('estimated_energy', estimatedWh)
+        if (this.previousState !== 60 && state === 60) this.publishProperty('estimated_energy', estimatedWh)
         // The cycle ends at the record whose state becomes END, and its estimate there is
         // final: 126 Wh on 2026-11-23, the figure LG's cloud recorded for the day. rec[25] was
         // first taken as the end marker, but it was 2, not 1, through that cycle. A handler's
