@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import S5BB_DN4 from '@/cloud/devices/S5BB_DN4'
 import Bridge from '@/cloud/ha_bridge'
 import type { ComponentInfo, DeviceDiscovery } from '@/cloud/homeassistant'
 import { Broker } from '@/cloud/mqtt-broker'
@@ -458,4 +459,17 @@ describe('Wi-Fi signal sensor', () => {
         assert.deepEqual(ha.rssi, [])
         acceptor.disconnected(client as never)
     })
+})
+
+test('the styler model S5BB_DN4 gets the styler handler', (t) => {
+    enableMockTimers(t)
+    const ha = new MockHAConnection()
+    const bridge = new Bridge(ha.asConnection())
+
+    bridge.newDevice(
+        new MockThinq2Device('styler-id', { modelId: 'S5BB_DN4', modelName: 'S5BB_DN4', swVersion: '1.0' }),
+    )
+
+    assert.ok(bridge.haDevices.get('styler-id') instanceof S5BB_DN4)
+    assert.equal(ha.devices['styler-id'].config?.device.name, 'LG Styler')
 })

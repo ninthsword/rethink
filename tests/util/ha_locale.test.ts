@@ -239,3 +239,128 @@ describe('Wi-Fi signal sensor name', () => {
         assert.equal(localizeDiscovery(config, 'english').components.wifirssi.name, 'Wi-Fi signal')
     })
 })
+
+describe('LG Styler labels', () => {
+    test('translates every value the styler publishes', () => {
+        const expected: Record<string, string> = {
+            POWEROFF: '전원 꺼짐',
+            STYLER_STANDBY: '대기 중',
+            STYLING: '스타일링 중',
+            PAUSE: '일시정지',
+            STYLER_COMPLETE: '코스 완료',
+            STYLER_CHECK: '제품 확인 필요',
+            STYLER_DIAGNOSIS: '스마트 진단 중',
+            STORING: '보관 중',
+            STYLER_RESERVED: '예약 중',
+            POWER_SAVING: '절전 모드 실행 중',
+            PRESTEAM: '스팀 준비 중',
+            STYLER_REFRESHING: '리프레쉬 중',
+            DRYING: '건조 중',
+            STERILIZING: '살균 중',
+            NONE: '없음',
+            STYLING_STANDARD: '스타일링 표준',
+            STYLING_QUICK: '급속',
+            STYLING_INTENSIVE: '강력',
+            STYLER_WOOL_KNIT: '울/니트',
+            SUIT_COAT: '정장/코트',
+            FUNCTIONAL: '기능성',
+            SANITIZE_STANDARD: '위생살균 표준',
+            SANITIZE_BEDDING: '침구',
+            AUTO_DRY: '자동건조',
+            SNOW_RAIN: '눈/비',
+            DEHUMIDIFY_120: '실내제습 120분',
+            DEHUMIDIFY_240: '실내제습 240분',
+            PADDING_CARE: '패딩 관리',
+            FINE_DUST: '미세먼지',
+            VIRUS: '바이러스',
+            JEANS_CARE: '청바지 관리',
+            FUR_LEATHER_CARE: '모피/가죽 관리',
+            STATIC_REMOVAL: '정전기 제거',
+            SMART_SUIT_UNIFORM_STERILIZE: '정장/교복 살균',
+            SMART_SCARF_CARE: '목도리 관리',
+            SMART_PANTS_CARE: '바지 관리',
+            SMART_QUIET_CARE: '조용조용 관리',
+            SMART_COAT_WARM: '외투 데우기',
+            SMART_STATIC_REMOVAL: '정전기 제거',
+            SMART_OLD_CLOTHES_CARE: '오래된 옷 관리',
+            SMART_BLANKET_WARM: '담요 데우기',
+            SMART_DRESS_SHIRT_DRY: '드레스셔츠 건조',
+            SMART_FUR_LEATHER_CARE: '모피/가죽 관리',
+            SMART_JEANS_CARE: '청바지 관리',
+            SMART_BABY_CLOTHES_STERILIZE: '아기옷 살균',
+            SMART_DOLL_STERILIZE: '인형 살균',
+            SMART_WOOL_KNIT_DRY: '울/니트 건조',
+            SMART_RAINY_SEASON_DRY: '장마철 빨래 건조',
+            SMART_UNIFORM_CARE: '교복 관리',
+            SMART_PADDING_CARE: '패딩 관리',
+            SMART_THIN_PADDING_DRY: '얇은 패딩 건조',
+            SMART_THICK_PADDING_DRY: '두꺼운 패딩 건조',
+            SMART_SILK_CARE: '실크 관리',
+            SMART_YOGA_CARE: '요가/필라테스복 관리',
+            SMART_YOGA_DRY: '요가/필라테스복 건조',
+            SMART_SWIMWEAR_DRY: '수영복 건조',
+            SMART_GOLF_CARE: '골프복 관리',
+            SMART_GOLF_DRY: '골프복 건조',
+            NO_ERROR: '오류 없음',
+            STYLER_TE1: 'TE1',
+            STYLER_TE2: 'TE2',
+            STYLER_TE3: 'TE3',
+            STYLER_TE4: 'TE4',
+            STYLER_TE5: 'TE5',
+            STYLER_E1: 'E1',
+            STYLER_E2: 'E2',
+            STYLER_FILL_WATER: '물보충',
+            STYLER_E4: 'E4',
+            STYLER_LE2: 'LE2',
+            STYLER_AE: 'AE',
+            STYLER_LE: 'LE',
+            STYLER_DRAIN_WATER: '물버림',
+            STYLER_DOOR_OPEN: 'dE',
+            STYLER_DOOR_CLOSE: 'dE',
+            STYLER_E6: 'E6',
+            STYLER_PS: 'PS',
+            STYLER_IF: 'IF',
+            DOWNLOAD_CYCLE: '다운로드 코스',
+        }
+        for (const [value, korean] of Object.entries(expected))
+            assert.equal(localizeValue(value, 'korean'), korean, value)
+    })
+
+    test('keeps the labels other appliances already use', () => {
+        const expected: Record<string, string> = {
+            INITIAL: '대기',
+            RESERVED: '예약',
+            DIAGNOSIS: '스마트 진단',
+            ERROR: '오류',
+            END: '완료',
+            NIGHTDRY: '야간 건조',
+            STEAM: '스팀',
+            REFRESHING: '신선 케어',
+            WOOL: '울/섬세',
+            ERROR_TE1: '온도 센서 에러 (TE1)',
+        }
+        for (const [value, korean] of Object.entries(expected))
+            assert.equal(localizeValue(value, 'korean'), korean, value)
+    })
+
+    test('names the styler and its running download course', () => {
+        const config = {
+            device: { name: 'LG Styler' },
+            components: {
+                smart_course: { platform: 'sensor', name: 'Running download course' },
+                downloaded_course: { platform: 'sensor', name: 'Stored download course' },
+            },
+        } as unknown as DeviceDiscovery
+        const localized = localizeDiscovery(config, 'korean')
+        assert.equal(localized.device.name, 'LG 스타일러')
+        assert.equal(localized.components.smart_course.name, '실행 중인 다운로드 코스')
+        assert.equal(localized.components.downloaded_course.name, '저장된 다운로드 코스')
+    })
+
+    test('labels now shared by two values no longer reverse', () => {
+        // 급속 and 정전기 제거 now name a styler course too, so the fallback reverse map
+        // drops them; both belong to read-only course sensors.
+        assert.equal(delocalizeValue('급속', 'korean'), '급속')
+        assert.equal(delocalizeValue('정전기 제거', 'korean'), '정전기 제거')
+    })
+})
