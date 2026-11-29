@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { describe, it, type TestContext } from 'node:test'
 import { Broker, type PublishPacket } from '@/cloud/mqtt-broker'
 import type { ClipMessage } from '@/cloud/thinq2/clip'
 import { Device, DeviceAcceptor } from '@/cloud/thinq2/device'
+import { enableMockTimers, tickMockTimers } from '@/tests/helpers/timers'
 
 describe('ThinQ2 device message forwarding', () => {
     it('forwards a cloud ack JSON without changing its mid, cmd or data', () => {
@@ -193,5 +194,103 @@ describe('ThinQ2 rssi event', () => {
         )
 
         assert.deepEqual(order, ['rssi', 'data', 'bridge'])
+    })
+})
+
+describe('ThinQ2 newProvisioning', () => {
+    // A synthetic freshly paired appliance; DeviceAcceptor reads only did, kind, cmd and appInfo.
+    const ANNOUNCE = { did: 'styler', kind: 'TEST_DEVICE', data: { appInfo: { modelName: 'TEST_DEVICE' } } }
+
+    function provision(t: TestContext) {
+        enableMockTimers(t)
+        const broker = new Broker()
+        const acceptor = new DeviceAcceptor(broker)
+        const client: Record<string, unknown> = { deviceObj: undefined, deployMsg: undefined }
+        const sent: { topic: string; message: Record<string, unknown> }[] = []
+        broker.on('publish', (packet: PublishPacket, from: unknown) => {
+            if (!from) sent.push({ topic: packet.topic, message: JSON.parse(String(packet.payload)) })
+        })
+        const announce = (cmd: 'preDeploy' | 'deploy') =>
+            acceptor.mqtt('clip/provisioning/devices/styler', { ...ANNOUNCE, cmd } as never, client as never)
+        const ack = () =>
+            acceptor.mqtt(
+                'clip/message/devices/styler',
+                { did: 'styler', cmd: 'completeProvisioning_ack' } as never,
+                client as never,
+            )
+        const newProvisioning = () => sent.filter((s) => s.message.cmd === 'newProvisioning')
+        return { acceptor, client, announce, ack, newProvisioning, tick: (ms: number) => tickMockTimers(t, ms) }
+    }
+
+    it('follows an answered preDeploy once, 4 s later, without waiting for the ack', (t) => {
+        const { announce, ack, newProvisioning, tick } = provision(t)
+        announce('preDeploy')
+        tick(3900)
+        assert.equal(newProvisioning().length, 0)
+        tick(100)
+        assert.deepEqual(newProvisioning(), [
+            {
+                topic: 'lime/devices/styler',
+                message: { did: 'styler', mid: 0, cmd: 'newProvisioning', type: 0, data: null },
+            },
+        ])
+        ack()
+        ack()
+        tick(8000)
+        assert.equal(newProvisioning().length, 1)
+    })
+
+    it('is not sent to an appliance that deploys', (t) => {
+        const { announce, ack, newProvisioning, tick } = provision(t)
+        announce('deploy')
+        ack()
+        tick(8000)
+        assert.equal(newProvisioning().length, 0)
+    })
+
+    it('is cancelled by a deploy that follows the preDeploy', (t) => {
+        const { announce, ack, newProvisioning, tick } = provision(t)
+        announce('preDeploy')
+        ack()
+        tick(2000)
+        announce('deploy')
+        tick(8000)
+        assert.equal(newProvisioning().length, 0)
+    })
+
+    it('is not sent after the client disconnects or undeploys', (t) => {
+        const first = provision(t)
+        first.announce('preDeploy')
+        first.ack()
+        first.tick(2000)
+        first.acceptor.disconnected(first.client as never)
+        first.tick(4000)
+        assert.equal(first.newProvisioning().length, 0)
+
+        first.announce('preDeploy')
+        first.tick(2000)
+        first.acceptor.mqtt(
+            'clip/provisioning/devices/styler',
+            { did: 'styler', cmd: 'undeploy' } as never,
+            first.client as never,
+        )
+        first.tick(4000)
+        assert.equal(first.newProvisioning().length, 0)
+    })
+
+    it('a repeated preDeploy re-arms it, 4 s after the latest one', (t) => {
+        const { announce, newProvisioning, tick } = provision(t)
+        announce('preDeploy')
+        tick(4000)
+        assert.equal(newProvisioning().length, 1)
+        announce('preDeploy')
+        tick(2000)
+        announce('preDeploy')
+        tick(3900)
+        assert.equal(newProvisioning().length, 1)
+        tick(100)
+        assert.equal(newProvisioning().length, 2)
+        tick(8000)
+        assert.equal(newProvisioning().length, 2)
     })
 })
