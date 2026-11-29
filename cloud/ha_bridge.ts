@@ -25,6 +25,7 @@ import RAC_056905_WW from './devices/RAC_056905_WW'
 import RH16KR from './devices/RH16KR'
 import RV13B6BSD_D_US_WIFI from './devices/RV13B6BSD_D_US_WIFI'
 import RV13U6AM8W_D_US_WIFI from './devices/RV13U6AM8W_D_US_WIFI'
+import S5BB_DN4 from './devices/S5BB_DN4'
 import T1789EFH_F from './devices/T1789EFH_F'
 import VCDWL2QEUK from './devices/VCDWL2QEUK'
 import WIN_056905_WW from './devices/WIN_056905_WW'
@@ -82,6 +83,7 @@ const t2deviceTypes: Record<string, T2Factory> = {
     '2REK1G03VI1902': Dev_2REK1G03VI1902, // Korean kimchi refrigerator
     Pd0F_F: Pd0F_F, // Korean mini washer
     D121111: D121111, // Korean dishwasher
+    S5BB_DN4: S5BB_DN4, // Korean styler
 }
 
 /** Diagnostic sensor every ThinQ2 appliance gets, fed from the rssi its envelopes carry. */

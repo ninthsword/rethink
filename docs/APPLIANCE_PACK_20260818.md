@@ -13,12 +13,16 @@ confirm field meanings; Home Assistant state comes from the local appliance pack
 | Kimchi refrigerator | `2REK1G03VI1902` | top/middle/bottom room temperatures, door, display lock, one-touch filter, monitor status                                                                   |
 | Mini washer         | `Pd0F_F`         | power, current/previous state, completion, remaining/initial/reserved time, error and door lock                                                             |
 | Dishwasher          | `D121111`        | power, state/process/completion, remaining/initial/reserved time, course/stored download course, tub-clean count, confirmed read-only settings               |
+| Styler              | `S5BB_DN4`       | power, current/previous state, completion, remaining/initial/reserved time, course, running/stored download course, error, remote start, child lock, last cycle energy |
 
 Every field above was checked against at least one packet from the exact installed
-model, with one exception: the error byte of the dryer and the mini washer. Both now
+model, with two exceptions. The first is the error byte of the dryer and the mini washer. Both now
 read it from `rec[8]`, which two independent upstream decodings name as the error and
 which stayed zero in every recorded packet, but no fault has been captured yet, so a
-real fault is still needed to confirm it. Unknown enum values are retained as
+real fault is still needed to confirm it. The second is the styler's fields that its
+recorded frames have not shown yet: error codes other than 0, the reserve time, the
+child lock, and the remaining time it holds at 1 minute after completion and at
+power-off (published as 0); these follow anszom/rethink's S5MPC handler. Unknown enum values are retained as
 `RAW_<number>` instead of being guessed.
 
 For the installed `RH16_N_KR` dryer, a labelled panel capture confirms
@@ -90,7 +94,7 @@ energy, so adding both counts the dryer twice.
 
 ## Deferred controls and fields
 
-No writable entity is exposed for these five models yet. Starting a washer, dryer,
+No writable entity is exposed for these six models yet. Starting a washer, dryer,
 mini washer, or dishwasher can move machinery, heat, or use water, so a ThinQ schema
 entry alone is not sufficient evidence for a safe local command.
 
@@ -177,8 +181,13 @@ temperature and custom temperature adjustment. Only then add state-backed entiti
 and regression tests; do not infer these controls from cloud property names.
 
 ThinQ1 `DHUM_056905_WW` now has a separate JSON-protocol handler based on its exact
-model schema and captured monitor snapshot. `S5BB_DN4` remains unregistered because
-no local protocol frames are available for safe decoding.
+model schema and captured monitor snapshot. The `S5BB_DN4` styler is decoded from its
+own frames recorded on 2026-11-29: state frames carry one (`31 eb`) or two (`31 ec`,
+the second newer) 30-byte chunks tagged `1c`, whose 28 data bytes follow the offsets and
+code tables of anszom/rethink's S5MPC handler (commit 86035fa). LG's cloud snapshot
+taken at the same time agreed with the decoded course, initial time, download courses
+and cycle energy. While a smart course is set (running or selected) the course byte
+holds its base id, so the course sensor shows the download course then.
 
 The bridge must remain in preserve-existing-device mode. During container
 replacement, stop the bridge/container before replacing it and keep DNAT pointed at
