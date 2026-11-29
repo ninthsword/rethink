@@ -153,7 +153,11 @@ function validDeployMessage(payload: unknown, expectedDeviceId: string) {
 type ClientWithExtra = Client & {
     deviceObj: undefined | Device
     deployMsg: undefined | ClipDeployMessage
+    newProvisioningTimer?: ReturnType<typeof setTimeout>
 }
+
+// The LG cloud follows completeProvisioning of a preDeploy with newProvisioning about 4 s later.
+const NEW_PROVISIONING_DELAY_MS = 4000
 
 type DeviceAcceptorEvents = {
     newDevice: (dev: Device) => void
@@ -266,6 +270,30 @@ export class DeviceAcceptor extends TypedEmitter<DeviceAcceptorEvents> {
                 }
                 traceMqtt('rethink->device', packet)
                 this.broker.publish(packet, null)
+
+                // Without newProvisioning, an appliance paired from scratch never finishes
+                // provisioning: a few minutes in it sends undeploy, switches its Wi-Fi off and
+                // forgets the network (anszom/rethink 4e60281, issue 317). It is sent without
+                // waiting for completeProvisioning_ack, which some appliances never send. A
+                // repeated preDeploy re-arms it; a deploy, undeploy or disconnect cancels it.
+                clearTimeout(client.newProvisioningTimer)
+                client.newProvisioningTimer = undefined
+                if (deploy.cmd === 'preDeploy') {
+                    const did = deploy.did
+                    client.newProvisioningTimer = setTimeout(() => {
+                        client.newProvisioningTimer = undefined
+                        log('status', `sending newProvisioning to ${did}`)
+                        const next = {
+                            topic: `lime/devices/${did}`,
+                            retain: false,
+                            qos: 0 as const,
+                            dup: false,
+                            payload: JSON.stringify({ did, mid: 0, cmd: 'newProvisioning', type: 0, data: null }),
+                        }
+                        traceMqtt('rethink->device', next)
+                        this.broker.publish(next, null)
+                    }, NEW_PROVISIONING_DELAY_MS)
+                }
             }
         }
     }
@@ -328,6 +356,8 @@ export class DeviceAcceptor extends TypedEmitter<DeviceAcceptorEvents> {
 
     disconnected(_client: Client) {
         const client = _client as ClientWithExtra
+        clearTimeout(client.newProvisioningTimer)
+        client.newProvisioningTimer = undefined
         if (client.deviceObj) {
             // A replacement connection may already have claimed this id before the old
             // socket's close event arrives. Do not let the old close delete the new index.
