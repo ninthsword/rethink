@@ -15,7 +15,9 @@ RUN chmod -R a+rX dist node_modules
 FROM alpine:3.24.4@sha256:93b41ef40b1677fce8fcc64ff4af09daddfacf5040afde618bc46c1e2d1cc7d4 AS runtime
 WORKDIR /app
 
-RUN apk add --no-cache nodejs=24.22.3-r0 openssl=3.5.9-r1 zlib=1.4-r0 \
+# The base image still ships busybox 1.37.0-r31 (CVE-2026-140044); drop these three pins once it moves.
+RUN apk add --no-cache nodejs=24.22.3-r0 openssl=3.5.10-r0 zlib=1.4-r0 \
+		busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 \
 	&& addgroup -S app \
 	&& adduser -S -G app app
 
