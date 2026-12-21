@@ -17,6 +17,7 @@ import stripJsonComments from 'strip-json-comments'
 
 const dockerignore = readFileSync('.dockerignore', 'utf-8')
 const dockerfile = readFileSync('Dockerfile', 'utf-8')
+const ciWorkflow = readFileSync('.github/workflows/ci.yml', 'utf-8')
 const deployScript = readFileSync('scripts/deploy.sh', 'utf-8')
 const readme = readFileSync('README.md', 'utf-8')
 const packageJson = JSON.parse(readFileSync('package.json', 'utf-8')) as {
@@ -83,6 +84,58 @@ test('the published image runs as app and owns its image-local data directory', 
         dockerfile.slice(readGate),
         /node -e 'if \(require\("\/app\/package\.json"\)\.type !== "module"\) process\.exit\(1\)'/,
     )
+})
+
+test('both image stages upgrade the base and install packages from version ranges', () => {
+    const stages = dockerfile
+        .replace(/^#.*\n/gm, '')
+        .replace(/\\\n\s*/g, '')
+        .split(/^FROM /m)
+        .slice(1)
+    assert.equal(stages.length, 2)
+    for (const [index, packages] of ['nodejs~24 npm~11', 'nodejs~24 openssl~3.5'].entries()) {
+        const apkRuns = stages[index].split('\n').filter((line) => /\bapk\b/.test(line))
+        assert.equal(apkRuns.length, 1)
+        const commands = apkRuns[0].replace(/^RUN /, '').split(/\s*&&\s*/)
+        assert.deepEqual(commands.slice(0, 2), ['apk upgrade --no-cache', `apk add --no-cache ${packages}`])
+        assert.doesNotMatch(apkRuns[0], /\s[a-z][\w.+-]*=/)
+    }
+})
+
+test('the CI smoke test accepts only the allowed Node and OpenSSL ranges', () => {
+    const script = ciWorkflow.match(/--entrypoint sh "\$IMAGE" -ec '\n([\s\S]*?)\n +'\n/)?.[1]
+    assert.ok(script)
+    assert.doesNotMatch(script, /'/)
+    const checks = script.match(/SMOKE_NODE\n([\s\S]*?)\n *printf "%s\\n" SMOKE_CONFIG_IMPORT\n/)?.[1]
+    assert.ok(checks)
+    assert.match(checks, /node --version[\s\S]*SMOKE_OPENSSL_PACKAGE\n[\s\S]*apk list --installed openssl/)
+
+    const bin = mkdtempSync(join(tmpdir(), 'rethink-smoke-policy-'))
+    try {
+        writeFileSync(join(bin, 'node'), '#!/bin/sh\n[ "$*" = --version ] && printf "%s\\n" "$STUB_NODE"\n')
+        writeFileSync(
+            join(bin, 'apk'),
+            '#!/bin/sh\n[ "$*" = "list --installed openssl" ] && [ -n "$STUB_OPENSSL" ] || exit 0\nprintf "%s x86_64 {openssl} (Apache-2.0) [installed]\\n" "$STUB_OPENSSL"\n',
+        )
+        for (const command of ['node', 'apk']) chmodSync(join(bin, command), 0o755)
+        const status = (node: string, openssl: string) =>
+            spawnSync('sh', ['-ec', checks], {
+                env: { PATH: `${bin}:${process.env.PATH}`, STUB_NODE: node, STUB_OPENSSL: openssl },
+            }).status
+        const node = 'v24.25.1'
+        const openssl = 'openssl-3.5.11-r0'
+        assert.equal(status(node, openssl), 0)
+        for (const refused of ['v26.0.0', 'v240.0.0', '']) assert.equal(status(refused, openssl), 1, refused)
+        for (const refused of ['openssl-3.6.0-r0', '']) assert.equal(status(node, refused), 1, refused)
+    } finally {
+        rmSync(bin, { recursive: true, force: true })
+    }
+})
+
+test('the documented manual image build ignores cached package layers', () => {
+    const builds = readme.match(/^docker build .*$/gm)
+    assert.equal(builds?.length, 1)
+    assert.match(builds[0], / --no-cache /)
 })
 
 test('local deployment validates operator-owned data before releasing DNAT', () => {

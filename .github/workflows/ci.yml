@@ -156,9 +156,9 @@ jobs:
                       --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp \
                       --entrypoint sh "$IMAGE" -ec '
                           printf "%s\n" SMOKE_NODE
-                          test "$(node --version)" = v24.24.0
+                          case "$(node --version)" in v24.*) ;; *) exit 1 ;; esac
                           printf "%s\n" SMOKE_OPENSSL_PACKAGE
-                          test "$(apk list --installed openssl | awk "{print \$1}")" = openssl-3.5.10-r0
+                          case "$(apk list --installed openssl | awk "{print \$1}")" in openssl-3.5.*) ;; *) exit 1 ;; esac
                           printf "%s\n" SMOKE_CONFIG_IMPORT
                           node --input-type=module -e "await import(\"./dist/util/config.js\")"
                           printf "%s\n" SMOKE_CERTIFICATE
