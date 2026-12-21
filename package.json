@@ -44,7 +44,7 @@
     "typecheck:cpp": "\"${CXX:-g++}\" -std=c++17 -Wall -Wextra -fsyntax-only tools/appliance-simulator/simulator.cpp"
   },
   "simple-git-hooks": {
-    "pre-commit": "npm run check -- --staged && if command -v gitleaks >/dev/null 2>&1; then gitleaks git --staged --redact --no-banner; else echo '[pre-commit] gitleaks not installed; CI will enforce it'; fi"
+    "pre-commit": "npm run check -- --staged --no-errors-on-unmatched && if command -v gitleaks >/dev/null 2>&1; then gitleaks git --staged --redact --no-banner; else echo '[pre-commit] gitleaks not installed; CI will enforce it'; fi"
   },
   "overrides": {
     "qs": "6.16.2"
