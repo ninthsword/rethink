@@ -113,7 +113,7 @@ fi
 
 if [ "$MODE" = default ] || [ "$MODE" = build ]; then
     say "building the operation image"
-    docker build -q --iidfile "$scratch/image-id" -t "rethink-lg-bridge:$IMAGE_TAG" . > "$scratch/build-output"
+    docker build --no-cache -q --iidfile "$scratch/image-id" -t "rethink-lg-bridge:$IMAGE_TAG" . > "$scratch/build-output"
     if [ ! -f "$scratch/image-id" ] || [ "$(wc -c < "$scratch/image-id")" -gt 72 ]; then
         echo "deployment failed: build did not record a bounded image ID" >&2; exit 1
     fi

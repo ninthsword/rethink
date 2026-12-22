@@ -144,6 +144,7 @@ test('default builds once then proves timed-out release before stop and restores
     const { result, events } = deploy({ release: 28, releaseResponses: [{ body: ready }, { body: released }] })
     assert.equal(result.status, 0, result.stderr)
     assert.equal(events.filter((event) => event.args[0] === 'build').length, 1)
+    assert.ok(events.find((event) => event.args[0] === 'build')?.args.includes('--no-cache'))
     assert.equal(events.filter(isRelease).length, 1)
     const stop = events.findIndex((event) => event.args[0] === 'stop')
     assert.ok(stop > events.findIndex(isRelease))
@@ -178,6 +179,7 @@ test('build-only leaves runtime untouched and replacement requires stopped exact
         built.events.map((event) => event.args[0]),
         ['build', 'image'],
     )
+    assert.ok(built.events[0].args.includes('--no-cache'))
     assert.equal(JSON.parse(built.result.stdout).image_id, image)
     const replaced = deploy({ args: ['--replace-only', 'operation', image], running: false })
     assert.equal(replaced.result.status, 0, replaced.result.stderr)
